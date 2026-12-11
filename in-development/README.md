@@ -54,7 +54,6 @@ The intended solution method is the Non-Dominated Sorting Genetic Algorithm II (
 **Crossover: combining solutions.** Three ideas:
 1. *Split the solutions into areas and combine the areas* (partly implemented in `RAGreedy_crossover_method.ipynb`). The investments of each solution are divided into spatial clusters (`allocate_accoording_to_location`), and an offspring takes one area from one solution and another area from another.
 2. *Order the investments of each solution from most to least impact,* for the different objectives, and combine the solutions based on this order.
-3. *Randomly combine the solutions.*
 
 **Local search and mutation: swaps (explored in `combining_solutions_for_genetic_mutations.ipynb`).** Local search can generate new solutions from the greedy solutions, and can serve as the mutation step:
 - swap paths (clusters of edges), facilities or time periods;
