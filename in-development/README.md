@@ -42,9 +42,18 @@ Likely causes, in order of what we would check first:
 - **The mode switch rarely makes a "fairness" choice.** The greedy switches from coverage to fairness mode when the relative coverage gain (`improv_cov`) drops below `thresh_cov`. Even in fairness mode it mostly selects 20-year investments, because they are cheaper and therefore have a higher ratio of benefit to cost. Expensive 100-year investments for poor households, which create the trade-off in the MIO, are hardly ever selected.
 - **Facility types get lost after combining subpaths.** After `accumulate_subset_info`, an investment can serve several facility types, but the update step only looks at the facility types of the investment's own row (`updated_ftype`). Households of the other facility types are then not marked as covered.
 
-### Suggested next steps
+### Ideas for a multi-objective method
 
-1. **Use one evaluation function for both methods.** Write a single function that computes coverage and fairness for a given set of upgraded roads and facilities, and use it for both the MIO solutions and the greedy solutions. Evaluate the MIO's investments with this function first: if the values differ from the MIO's objective values, the definitions differ.
-2. **Align the definitions** of h versus h′, the per-path versus per-household poverty weighting, and the facility weight `w`, so that both methods solve the same problem.
-3. **Replace the mode switch** by one ratio that combines both objectives, e.g. (coverage + λ · fairness) / cost, and vary λ to trace a trade-off curve. This is easier to compare with the ε-constraint solutions than switching on a threshold.
-4. **Then add multiple periods.** The functions for allocating investments to time periods (`allocate_accoording_to_effectiveness`, `allocate_accoording_to_location`, `assign_accoording_to_RWI`) only make sense once the single-period, two-objective greedy matches the MIO.
+The randomized greedy (parameter `alpha`: choose randomly among the top candidates, as in GRASP) produces a different solution in every run. The idea is to use these solutions as the starting population of an evolutionary method that searches for the trade-off between coverage and fairness.
+
+**Crossover by area (partly implemented).** In `RAGreedy_crossover_method.ipynb`, the investments of a solution are divided into spatial areas, and a new solution is formed by taking one area from one solution and another area from a second solution. The appeal is that investments in different areas rarely share roads or facilities, so combining them hardly causes double counting.
+
+**Other crossover ideas (not implemented).**
+- *Subset-aware crossover with budget repair:* keep the investments that both parents selected, treat the investments selected by only one parent as a pool of candidates, and fill the remaining budget greedily from that pool. Costs of roads and facilities that are already paid for are subtracted, so overlapping investments are not paid twice.
+- *Objective-biased crossover:* one parent contributes its best investments for coverage, the other its best for fairness, and the remaining budget is filled greedily. This pushes offspring towards different parts of the trade-off curve.
+
+**Mutation and local search (ideas, partly explored in `combining_solutions_for_genetic_mutations.ipynb`).** Swap moves between selected and unselected investments, between resilience levels (20- versus 100-year) and between time periods: 1-to-1, 2-to-2 or 1-to-many, based on coverage, poverty or a mix. One example is upgrading paths that serve the poorest households to 100-year resilience, financed by removing the selected investments with the lowest coverage gain.
+
+**NSGA-II (not implemented).** These crossover and mutation operators could be combined in NSGA-II, which keeps a population of solutions, ranks them by Pareto dominance and keeps a diverse set along the trade-off curve. The resulting front could then be compared with the ε-constraint solutions of the MIO.
+
+**Prerequisite.** All these methods depend on a correct and shared evaluation of both objectives (see "Open problem" above). Until the greedy and the MIO compute coverage and fairness in the same way, solutions from the two methods cannot be compared.
