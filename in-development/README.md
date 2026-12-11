@@ -42,18 +42,26 @@ Likely causes, in order of what we would check first:
 - **The mode switch rarely makes a "fairness" choice.** The greedy switches from coverage to fairness mode when the relative coverage gain (`improv_cov`) drops below `thresh_cov`. Even in fairness mode it mostly selects 20-year investments, because they are cheaper and therefore have a higher ratio of benefit to cost. Expensive 100-year investments for poor households, which create the trade-off in the MIO, are hardly ever selected.
 - **Facility types get lost after combining subpaths.** After `accumulate_subset_info`, an investment can serve several facility types, but the update step only looks at the facility types of the investment's own row (`updated_ftype`). Households of the other facility types are then not marked as covered.
 
-### Ideas for a multi-objective method
+### Ideas for a multi-objective method: NSGA-II
 
-The randomized greedy (parameter `alpha`: choose randomly among the top candidates, as in GRASP) produces a different solution in every run. The idea is to use these solutions as the starting population of an evolutionary method that searches for the trade-off between coverage and fairness.
+The intended solution method is the Non-Dominated Sorting Genetic Algorithm II (NSGA-II), an evolutionary algorithm designed for multi-objective problems that produces an approximation of the Pareto front. In each generation, it ranks the solutions into Pareto fronts (fast non-dominated sorting), computes a crowding distance within each front to keep the solutions diverse, selects parents by binary tournament on rank and crowding distance, creates offspring by crossover and mutation, and keeps the best solutions of parents and offspring combined. The resulting front can then be compared with the ε-constraint solutions of the MIO. **NSGA-II itself has not been implemented**; the building blocks below have been explored.
 
-**Crossover by area (partly implemented).** In `RAGreedy_crossover_method.ipynb`, the investments of a solution are divided into spatial areas, and a new solution is formed by taking one area from one solution and another area from a second solution. The appeal is that investments in different areas rarely share roads or facilities, so combining them hardly causes double counting.
+**Initial population: randomized adaptive greedy (implemented, see the open problem above).** The randomized adaptive greedy generates the initial solutions. The parameter `alpha` makes the greedy choose randomly among the top α% of candidates, so every run gives a different solution, and `thresh_cov` switches the selection between the coverage and the fairness objective. Ideas for making the greedy more adaptive:
+- check after a few iterations how the solution performs on each objective and on the budget, and switch the selection criterion accordingly;
+- prioritize cheaper or more expensive investments;
+- prioritize costly investments with a high coverage.
 
-**Other crossover ideas (not implemented).**
-- *Subset-aware crossover with budget repair:* keep the investments that both parents selected, treat the investments selected by only one parent as a pool of candidates, and fill the remaining budget greedily from that pool. Costs of roads and facilities that are already paid for are subtracted, so overlapping investments are not paid twice.
-- *Objective-biased crossover:* one parent contributes its best investments for coverage, the other its best for fairness, and the remaining budget is filled greedily. This pushes offspring towards different parts of the trade-off curve.
+**Crossover: combining solutions.** Three ideas:
+1. *Split the solutions into areas and combine the areas* (partly implemented in `RAGreedy_crossover_method.ipynb`). The investments of each solution are divided into spatial clusters (`allocate_accoording_to_location`), and an offspring takes one area from one solution and another area from another.
+2. *Order the investments of each solution from most to least impact,* for the different objectives, and combine the solutions based on this order.
+3. *Randomly combine the solutions.*
 
-**Mutation and local search (ideas, partly explored in `combining_solutions_for_genetic_mutations.ipynb`).** Swap moves between selected and unselected investments, between resilience levels (20- versus 100-year) and between time periods: 1-to-1, 2-to-2 or 1-to-many, based on coverage, poverty or a mix. One example is upgrading paths that serve the poorest households to 100-year resilience, financed by removing the selected investments with the lowest coverage gain.
+**Local search and mutation: swaps (explored in `combining_solutions_for_genetic_mutations.ipynb`).** Local search can generate new solutions from the greedy solutions, and can serve as the mutation step:
+- swap paths (clusters of edges), facilities or time periods;
+- 1-to-1 or 2-to-2 swaps, between time periods, and between selected and not-selected paths;
+- select the paths to swap out based on price, coverage, the ratio of coverage to costs, or another objective; compute the same values for the paths that were not selected;
+- choose the replacement based on a criterion other than the original objective, randomly from the top x% for a given value, or as a combination of options that together score best on a criterion.
 
-**NSGA-II (not implemented).** These crossover and mutation operators could be combined in NSGA-II, which keeps a population of solutions, ranks them by Pareto dominance and keeps a diverse set along the trade-off curve. The resulting front could then be compared with the ε-constraint solutions of the MIO.
+**Time periods.** The greedy selects investments but does not schedule them. Three strategies assign the selected investments to periods within each period's budget (including budget carried over from earlier periods): by the order in which the greedy selected them, by location (grouping nearby investments), or by relative wealth index (serving the most vulnerable populations first). These are implemented in `flood_mit_NDGAII.py` (`allocate_accoording_to_effectiveness`, `allocate_accoording_to_location`, `assign_accoording_to_RWI`).
 
-**Prerequisite.** All these methods depend on a correct and shared evaluation of both objectives (see "Open problem" above). Until the greedy and the MIO compute coverage and fairness in the same way, solutions from the two methods cannot be compared.
+**Prerequisite.** All these methods depend on a correct and shared evaluation of both objectives (see "Open problem" above). Until the greedy and the MIO compute coverage and fairness in the same way, the solutions of the two methods cannot be compared.
